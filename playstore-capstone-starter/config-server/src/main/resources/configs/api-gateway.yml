@@ -1,0 +1,40 @@
+spring:
+  cloud:
+    gateway:
+      default-filters:
+        - RemoveRequestHeader=Cookie
+      routes:
+        - id: user
+          uri: lb://user-service
+          predicates:
+            - Path=/user/**
+          filters:
+            - StripPrefix=1
+        - id: owner
+          uri: lb://owner-service
+          predicates:
+            - Path=/owner/**
+          filters:
+            - StripPrefix=1
+        - id: notification
+          uri: lb://notification-service
+          predicates:
+            - Path=/notify/**
+          filters:
+            - StripPrefix=1
+  application:
+    name: api-gateway
+
+eureka:
+  client:
+    serviceUrl:
+      defaultZone: http://localhost:8761/eureka/
+
+server:
+  port: 8080
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: "*"

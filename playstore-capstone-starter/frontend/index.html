@@ -1,0 +1,88 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>Play Store (Demo Frontend)</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <style>
+    body { font-family: system-ui, sans-serif; margin: 2rem; }
+    header { display:flex; gap:1rem; align-items:center; }
+    input, button { padding: .5rem .75rem; }
+    .app { border:1px solid #ddd; border-radius:12px; padding:1rem; margin:.5rem 0; }
+    .row { display:flex; gap:1rem; align-items:center; flex-wrap: wrap; }
+  </style>
+</head>
+<body>
+  <header>
+    <h2>Play Store</h2>
+    <div class="row">
+      <input id="email" placeholder="email" value="user@example.com">
+      <input id="password" placeholder="password" value="user123" type="password">
+      <button onclick="login()">Login</button>
+      <span id="status"></span>
+    </div>
+  </header>
+
+  <div class="row">
+    <input id="search" placeholder="Search apps by name">
+    <button onclick="searchApps()">Search</button>
+  </div>
+  <div id="apps"></div>
+
+<script>
+let token = null;
+const BASE = 'http://localhost:8080';
+
+async function login() {
+  const res = await fetch(BASE + '/user/auth/login',{
+    method:'POST',
+    headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({email: document.getElementById('email').value, password: document.getElementById('password').value})
+  });
+  const data = await res.json();
+  token = data.token;
+  document.getElementById('status').innerText = token ? 'Logged in' : 'Login failed';
+}
+
+async function searchApps() {
+  const q = document.getElementById('search').value;
+  const res = await fetch(BASE + '/owner/apps/public' + (q ? ('?q=' + encodeURIComponent(q)) : ''));
+  const apps = await res.json();
+  const list = document.getElementById('apps');
+  list.innerHTML = '';
+  apps.forEach(a => {
+    const div = document.createElement('div');
+    div.className = 'app';
+    div.innerHTML = \`
+      <strong>\${a.name}</strong> <em>(\${a.genre || 'N/A'})</em><br/>
+      <small>Visible: \${a.visible}</small><br/>
+      <p>\${a.description || ''}</p>
+      <button onclick="download(\${a.id})">Download</button>
+      <button onclick="review(\${a.id})">Review ★</button>
+    \`;
+    list.appendChild(div);
+  });
+}
+
+async function download(appId) {
+  const res = await fetch(BASE + '/user/downloads/' + appId, {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json', ...(token? {'Authorization':'Bearer '+token}: {})},
+    body: JSON.stringify({version:'1.0.0'})
+  });
+  alert('Downloaded: ' + (await res.text()));
+}
+
+async function review(appId) {
+  const rating = prompt('Rating 1..5', '5');
+  const comment = prompt('Comment', 'Great app!');
+  const res = await fetch(BASE + `/user/apps/${appId}/reviews`, {
+    method:'POST',
+    headers:{'Content-Type':'application/json', ...(token? {'Authorization':'Bearer '+token}: {})},
+    body: JSON.stringify({rating: parseInt(rating||'5'), comment})
+  });
+  alert('Review saved: ' + (await res.text()));
+}
+</script>
+</body>
+</html>
